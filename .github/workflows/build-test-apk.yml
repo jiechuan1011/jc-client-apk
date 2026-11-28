@@ -13,9 +13,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - name: Checkout
+      - name: Checkout fork
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
+
+      - name: Checkout pinned upstream runtime source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ccch1mneyyy/dsh-Go
+          ref: c4b6f48101b65fbd5d2e89d145bc3f6c954324e6
+          path: upstream
           persist-credentials: false
 
       - name: Setup Java 17
@@ -33,21 +41,24 @@ jobs:
         id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: runtime/.cache
-          key: runtime-downloads-v1-${{ hashFiles('runtime/build-runtime.sh', 'runtime/locks/**') }}
+          path: upstream/runtime/.cache
+          key: runtime-downloads-v1-${{ hashFiles('upstream/runtime/build-runtime.sh', 'upstream/runtime/locks/**') }}
           restore-keys: runtime-downloads-v1-
 
       - name: Build arm64 runtime
-        run: runtime/build-runtime.sh arm64-v8a
+        run: bash upstream/runtime/build-runtime.sh arm64-v8a
 
       - name: Check runtime bundle
-        run: python3 -I tooling/check_runtime_bundle.py arm64
+        run: python3 -I upstream/tooling/check_runtime_bundle.py arm64
+
+      - name: Provide runtime bundle to fork
+        run: cp -a upstream/runtime/out/arm64-v8a runtime/out/arm64-v8a
 
       - name: Save runtime download cache
         if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: runtime/.cache
+          path: upstream/runtime/.cache
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
       - name: Setup signing key
@@ -68,10 +79,12 @@ jobs:
       - name: Build arm64 release APK
         run: tooling/build-apk.sh --flavor arm64 --no-companion --no-star
 
-      - name: Upload APK
+      - name: Upload APK and fork sources
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-arm64-release
-          path: app/build/app/outputs/flutter-apk/app-arm64-release.apk
+          path: |
+            app/build/app/outputs/flutter-apk/app-arm64-release.apk
+            LICENSE
           retention-days: 30
           if-no-files-found: error
