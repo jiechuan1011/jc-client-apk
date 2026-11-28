@@ -79,7 +79,7 @@ jobs:
           } > app/android/key.properties
 
       - name: Build arm64 release APK
-        run: tooling/build-apk.sh --flavor arm64 --no-companion --no-star
+        run: bash tooling/build-apk.sh --flavor arm64 --no-companion --no-star
 
       - name: Upload APK and fork sources
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
